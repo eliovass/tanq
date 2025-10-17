@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Tanque de Agua</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .tank {
+            width: 200px;
+            height: 300px;
+            border: 3px solid #333;
+            position: relative;
+            margin: 20px auto;
+            background-color: #e0e0e0;
+            border-radius: 0 0 10px 10px;
+        }
+        .water {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background-color: #00aaff;
+            transition: height 0.5s;
+        }
+        .safety {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            height: 16.2%; /* 3cm / 18.5cm * 300px */
+            background-color: rgba(255, 0, 0, 0.2);
+            border-bottom: 1px dashed red;
+        }
+        .info {
+            margin: 20px 0;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            color: white;
+        }
+        #fillBtn { background-color: #28a745; }
+        #emptyBtn { background-color: #dc3545; }
+        #autoBtn { background-color: #007bff; }
+        #powerBtn { background-color: #6c757d; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Control de Tanque de Agua</h1>
+        <div class="tank">
+            <div class="safety"></div>
+            <div class="water" id="waterLevel"></div>
+        </div>
+        <div class="info">
+            <p>Nivel: <span id="porcentaje">0</span>%</p>
+            <p>Estado Bomba: <span id="estadoBomba">OFF</span></p>
+            <p>Modo: <span id="modo">AUTO</span></p>
+            <p>Circuito: <span id="circuito">ON</span></p>
+        </div>
+        <button id="fillBtn" onclick="sendCommand('LLENAR')">Llenar (90%)</button>
+        <button id="emptyBtn" onclick="sendCommand('VACIAR')">Vaciar (30%)</button>
+        <button id="autoBtn" onclick="sendCommand('AUTO')">Modo Automático</button>
+        <button id="powerBtn" onclick="sendCommand('ENCENDER_APAGAR')">Apagar/Encender</button>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-database-compat.js"></script>
+    <script>
+        // Configuración de Firebase
+        const firebaseConfig = {
+            databaseURL: "https://esp32firebasetest-8cf49-default-rtdb.firebaseio.com/"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // Actualizar datos en tiempo real
+        database.ref('NivelAgua').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                document.getElementById('porcentaje').textContent = data.porcentaje.toFixed(1);
+                document.getElementById('estadoBomba').textContent = data.estadoBomba;
+                document.getElementById('modo').textContent = data.modo;
+                document.getElementById('circuito').textContent = data.circuitoEncendido ? 'ON' : 'OFF';
+                
+                // Actualizar altura del agua (mapeo de porcentaje a píxeles)
+                const waterElement = document.getElementById('waterLevel');
+                const maxHeight = 300 * (1 - 0.162); // 300px * (1 - 3cm/18.5cm)
+                const waterHeight = (data.porcentaje / 100) * maxHeight;
+                waterElement.style.height = `${waterHeight}px`;
+            }
+        });
+
+        // Enviar comandos al ESP32
+        function sendCommand(comando) {
+            fetch('http://<ESP32_IP>/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ comando: comando })
+            })
+            .then(response => response.json())
+            .then(data => console.log('Comando enviado:', data))
+            .catch(error => console.error('Error:', error));
+        }
+    </script>
+</body>
+</html>
